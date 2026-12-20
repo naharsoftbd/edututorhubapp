@@ -73,9 +73,9 @@ android {
 
     compileSdkVersion rootProject.ext.compileSdkVersion
 
-    namespace "com.nexthealthbd"
+    namespace "com.edututorhub.newapp"
     defaultConfig {
-        applicationId "com.nexthealthbd"
+        applicationId "com.edututorhub.newapp"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

@@ -103,14 +103,14 @@ const BottomTabStack = () => {
     <Tab.Navigator
       initialRouteName="HomeScreen"
       screenOptions={{
-        headerShown: false, tabBarActiveTintColor: '#e91e63',
+        headerShown: false, tabBarActiveTintColor: '#FFFFFF',
         tabBarStyle: { backgroundColor: "#764ba2", paddingTop: 5 }
       }}>
       <Tab.Screen
         name="HomeScreen"
         component={HomeScreen}
         options={{
-          tabBarLabel: '',
+          tabBarLabel: 'Home',
           tabBarIcon: ({ color, size }) => (
             <FaIcon
               name="home"
@@ -123,7 +123,7 @@ const BottomTabStack = () => {
         name="HomeScreen1"
         component={HomeScreen}
         options={{
-          tabBarLabel: '',
+          tabBarLabel: 'Schedule',
           tabBarIcon: ({ color, size }) => (
             <FaIcon
               name="calendar"
@@ -137,10 +137,10 @@ const BottomTabStack = () => {
         name="chatbubble"
         component={HomeScreen}
         options={{
-          tabBarLabel: '',
+          tabBarLabel: 'Chat',
           tabBarIcon: ({ color, size }) => (
             <FaIcon
-              name="chatbubble-ellipses"
+              name="rocketchat"
               size={30} color="#fff"
             />
           ),
@@ -151,7 +151,7 @@ const BottomTabStack = () => {
         name="UserProfile"
         component={UserProfileScreen}
         options={{
-          tabBarLabel: '',
+          tabBarLabel: 'Profile',
           tabBarIcon: ({ color, size }) => (
             <FaIcon
               name="user"
