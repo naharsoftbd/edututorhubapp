@@ -7,6 +7,7 @@ import {
     View,
     Text,
     StyleSheet,
+    Pressable,
 } from 'react-native';
 
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -24,10 +25,14 @@ import { COLORS } from '../../theme';
 import {
     getApiErrorMessage,
     getTeacherDashboard,
+    getTeacherEmployeeAttendance,
+    checkInEmployee,
 } from '../api';
-import type { TeacherDashboard } from '../api';
+import type { TeacherDashboard, TeacherEmployeeAttendance } from '../api';
 import { TeacherRoutineScreen } from './RoutineScreen';
+import { TeacherMarksScreen } from './MarksEntryScreen';
 import { getTeacherGreeting } from '../greeting';
+import { getEmployeeCheckInLocation } from '../employeeLocation';
 
 interface StatProps {
     icon: string;
@@ -72,12 +77,19 @@ export function DashboardScreen() {
     const [dashboard, setDashboard] = useState<TeacherDashboard | null>(null);
     const [error, setError] = useState('');
     const [showRoutine, setShowRoutine] = useState(false);
+    const [showMarks, setShowMarks] = useState(false);
     const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
+    const [employeeAttendance, setEmployeeAttendance] = useState<TeacherEmployeeAttendance | null>(null);
+    const [attendanceLoading, setAttendanceLoading] = useState(true);
+    const [checkingIn, setCheckingIn] = useState(false);
+    const [checkInError, setCheckInError] = useState('');
+    const [checkInMessage, setCheckInMessage] = useState('');
 
     useFocusEffect(
         useCallback(() => {
             let active = true;
             setCurrentHour(new Date().getHours());
+            setAttendanceLoading(true);
 
             const greetingTimer = setInterval(() => {
                 setCurrentHour(new Date().getHours());
@@ -96,6 +108,24 @@ export function DashboardScreen() {
                     }
                 });
 
+            getTeacherEmployeeAttendance()
+                .then(data => {
+                    if (active) {
+                        setEmployeeAttendance(data);
+                        setCheckInError('');
+                    }
+                })
+                .catch(requestError => {
+                    if (active) {
+                        setCheckInError(getApiErrorMessage(requestError));
+                    }
+                })
+                .finally(() => {
+                    if (active) {
+                        setAttendanceLoading(false);
+                    }
+                });
+
             return () => {
                 active = false;
                 clearInterval(greetingTimer);
@@ -103,8 +133,35 @@ export function DashboardScreen() {
         }, []),
     );
 
+    const handleEmployeeCheckIn = async () => {
+        if (checkingIn || employeeAttendance?.checked_in) {
+            return;
+        }
+
+        setCheckingIn(true);
+        setCheckInError('');
+        setCheckInMessage('');
+        try {
+            const location = await getEmployeeCheckInLocation();
+            const attendance = await checkInEmployee({
+                latitude: location.latitude,
+                longitude: location.longitude,
+                captured_at: location.capturedAt,
+            });
+            setEmployeeAttendance(attendance);
+            setCheckInMessage('Your check-in time and GPS location were saved.');
+        } catch (requestError) {
+            setCheckInError(getApiErrorMessage(requestError));
+        } finally {
+            setCheckingIn(false);
+        }
+    };
+
     if (showRoutine) {
         return <TeacherRoutineScreen onBack={() => setShowRoutine(false)} />;
+    }
+    if (showMarks) {
+        return <TeacherMarksScreen onBack={() => setShowMarks(false)} />;
     }
 
     return (
@@ -246,6 +303,52 @@ export function DashboardScreen() {
                     </Text>
                 ) : null}
 
+                <Card style={styles.employeeCheckIn}>
+                    <View style={styles.checkInHeader}>
+                        <View style={styles.checkInIcon}>
+                            <Ionicons name="location-outline" size={21} color={COLORS.primary} />
+                        </View>
+                        <View style={styles.checkInDetails}>
+                            <Text style={styles.checkInTitle}>Employee Check In</Text>
+                            <Text style={styles.checkInSubtitle}>
+                                {attendanceLoading
+                                    ? 'Loading today\'s attendance...'
+                                    : employeeAttendance?.checked_in
+                                        ? employeeAttendance.checked_in_at
+                                            ? `Checked in at ${new Date(employeeAttendance.checked_in_at).toLocaleTimeString([], {
+                                                hour: 'numeric',
+                                                minute: '2-digit',
+                                            })}`
+                                            : 'Checked in today.'
+                                        : 'Record your arrival for today.'}
+                            </Text>
+                        </View>
+                        <Pressable
+                            accessibilityRole="button"
+                            onPress={handleEmployeeCheckIn}
+                            disabled={attendanceLoading || checkingIn || Boolean(employeeAttendance?.checked_in)}
+                            style={[
+                                styles.checkInButton,
+                                (attendanceLoading || checkingIn || employeeAttendance?.checked_in)
+                                    && styles.checkInButtonDisabled,
+                            ]}
+                        >
+                            {checkingIn ? (
+                                <ActivityIndicator size="small" color="#FFFFFF" />
+                            ) : (
+                                <Text style={styles.checkInButtonText}>
+                                    {employeeAttendance?.checked_in ? 'Done' : 'Check In'}
+                                </Text>
+                            )}
+                        </Pressable>
+                    </View>
+                    <Text style={styles.checkInNote}>
+                        Your current GPS location and check-in time are saved.
+                    </Text>
+                    {checkInError ? <Text style={styles.checkInError}>{checkInError}</Text> : null}
+                    {checkInMessage ? <Text style={styles.checkInSuccess}>{checkInMessage}</Text> : null}
+                </Card>
+
                 {/* Quick actions */}
 
                 <SectionTitle title="Quick actions" />
@@ -264,6 +367,7 @@ export function DashboardScreen() {
                     <Quick
                         icon="create-outline"
                         label="Enter marks"
+                        onPress={() => setShowMarks(true)}
                     />
                 </View>
 
@@ -275,11 +379,13 @@ export function DashboardScreen() {
 function Quick({
     icon,
     label,
+    onPress,
 }: {
     icon: string;
     label: string;
+    onPress?: () => void;
 }) {
-    return (
+    const card = (
         <Card style={styles.quickCard}>
             <Ionicons
                 name={icon}
@@ -292,6 +398,19 @@ function Quick({
             </Text>
         </Card>
     );
+
+    return onPress ? (
+        <Pressable
+            accessibilityRole="button"
+            onPress={onPress}
+            style={({ pressed }) => [
+                styles.quickAction,
+                pressed && styles.quickActionPressed,
+            ]}
+        >
+            {card}
+        </Pressable>
+    ) : card;
 }
 
 const styles = StyleSheet.create({
@@ -393,6 +512,80 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
 
+    employeeCheckIn: {
+        marginTop: 16,
+        marginBottom: 20,
+    },
+
+    checkInHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+
+    checkInIcon: {
+        width: 40,
+        height: 40,
+        borderRadius: 13,
+        backgroundColor: COLORS.primary + '14',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+
+    checkInDetails: {
+        flex: 1,
+    },
+
+    checkInTitle: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: COLORS.text,
+    },
+
+    checkInSubtitle: {
+        fontSize: 11,
+        color: COLORS.muted,
+        marginTop: 3,
+    },
+
+    checkInButton: {
+        minWidth: 76,
+        minHeight: 40,
+        paddingHorizontal: 12,
+        borderRadius: 12,
+        backgroundColor: COLORS.primary,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+
+    checkInButtonDisabled: {
+        opacity: 0.6,
+    },
+
+    checkInButtonText: {
+        color: '#FFFFFF',
+        fontSize: 12,
+        fontWeight: '800',
+    },
+
+    checkInNote: {
+        color: COLORS.muted,
+        fontSize: 11,
+        marginTop: 10,
+    },
+
+    checkInError: {
+        color: COLORS.red,
+        fontSize: 12,
+        marginTop: 8,
+    },
+
+    checkInSuccess: {
+        color: COLORS.green,
+        fontSize: 12,
+        marginTop: 8,
+    },
+
     classTime: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -422,6 +615,15 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         gap: 8,
         marginBottom: 25,
+    },
+
+    quickAction: {
+        flex: 1,
+        borderRadius: 16,
+    },
+
+    quickActionPressed: {
+        opacity: 0.72,
     },
 
     quickCard: {

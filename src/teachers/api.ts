@@ -73,6 +73,50 @@ export interface TeacherRoutine {
     room: string | null;
 }
 
+export interface TeacherMarkExam {
+    id: number;
+    name: string;
+}
+
+export interface TeacherMarkDistribution {
+    type: number;
+    label: string;
+    total_marks: number;
+    pass_marks: number;
+}
+
+export interface TeacherMarkStudent {
+    registration_id: number;
+    student_code: string;
+    roll: number | null;
+    name: string;
+}
+
+export interface TeacherMarkEntry {
+    exam_name: string;
+    distribution: TeacherMarkDistribution[];
+    students: TeacherMarkStudent[];
+}
+
+export interface TeacherMarksInput {
+    class_id: number;
+    section_id: number;
+    subject_id: number;
+    exam_id: number;
+    entries: Array<{
+        registration_id: number;
+        absent: boolean;
+        marks: Record<number, number>;
+    }>;
+}
+
+export interface TeacherEmployeeAttendance {
+    checked_in: boolean;
+    checked_in_at: string | null;
+    latitude: number | null;
+    longitude: number | null;
+}
+
 export interface AttendanceRoster {
     date: string;
     class_id: number;
@@ -164,6 +208,43 @@ export async function getTeacherDashboard(): Promise<TeacherDashboard> {
 
 export async function getTeacherRoutine(): Promise<TeacherRoutine[]> {
     const response = await api.get<{ data: TeacherRoutine[] }>('/teacher/routine');
+    return response.data.data;
+}
+
+export async function getTeacherMarkExams(classId: number): Promise<TeacherMarkExam[]> {
+    const response = await api.get<{ data: TeacherMarkExam[] }>('/teacher/marks/exams', {
+        params: { class_id: classId },
+    });
+    return response.data.data;
+}
+
+export async function getTeacherMarkEntry(
+    filters: Pick<TeacherMarksInput, 'class_id' | 'section_id' | 'subject_id' | 'exam_id'>,
+): Promise<TeacherMarkEntry> {
+    const response = await api.get<{ data: TeacherMarkEntry }>('/teacher/marks/entry', {
+        params: filters,
+    });
+    return response.data.data;
+}
+
+export async function saveTeacherMarks(input: TeacherMarksInput): Promise<void> {
+    await api.post('/teacher/marks', input);
+}
+
+export async function getTeacherEmployeeAttendance(): Promise<TeacherEmployeeAttendance> {
+    const response = await api.get<{ data: TeacherEmployeeAttendance }>('/teacher/employee-attendance');
+    return response.data.data;
+}
+
+export async function checkInEmployee(input: {
+    latitude: number;
+    longitude: number;
+    captured_at: string;
+}): Promise<TeacherEmployeeAttendance> {
+    const response = await api.post<{ data: TeacherEmployeeAttendance }>(
+        '/teacher/employee-attendance/check-in',
+        input,
+    );
     return response.data.data;
 }
 
