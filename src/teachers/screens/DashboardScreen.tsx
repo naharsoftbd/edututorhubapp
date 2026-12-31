@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 
 import {
     ActivityIndicator,
@@ -15,6 +16,7 @@ import {
     Card,
     SectionTitle,
     Pill,
+    TeacherAvatar,
 } from '../components/UI';
 
 import { COLORS } from '../../theme';
@@ -24,6 +26,8 @@ import {
     getTeacherDashboard,
 } from '../api';
 import type { TeacherDashboard } from '../api';
+import { TeacherRoutineScreen } from './RoutineScreen';
+import { getTeacherGreeting } from '../greeting';
 
 interface StatProps {
     icon: string;
@@ -67,27 +71,41 @@ function Stat({
 export function DashboardScreen() {
     const [dashboard, setDashboard] = useState<TeacherDashboard | null>(null);
     const [error, setError] = useState('');
+    const [showRoutine, setShowRoutine] = useState(false);
+    const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
 
-    useEffect(() => {
-        let active = true;
+    useFocusEffect(
+        useCallback(() => {
+            let active = true;
+            setCurrentHour(new Date().getHours());
 
-        getTeacherDashboard()
-            .then(data => {
-                if (active) {
-                    setDashboard(data);
-                    setError('');
-                }
-            })
-            .catch(requestError => {
-                if (active) {
-                    setError(getApiErrorMessage(requestError));
-                }
-            });
+            const greetingTimer = setInterval(() => {
+                setCurrentHour(new Date().getHours());
+            }, 60_000);
 
-        return () => {
-            active = false;
-        };
-    }, []);
+            getTeacherDashboard()
+                .then(data => {
+                    if (active) {
+                        setDashboard(data);
+                        setError('');
+                    }
+                })
+                .catch(requestError => {
+                    if (active) {
+                        setError(getApiErrorMessage(requestError));
+                    }
+                });
+
+            return () => {
+                active = false;
+                clearInterval(greetingTimer);
+            };
+        }, []),
+    );
+
+    if (showRoutine) {
+        return <TeacherRoutineScreen onBack={() => setShowRoutine(false)} />;
+    }
 
     return (
         <Screen>
@@ -99,7 +117,7 @@ export function DashboardScreen() {
                     <View style={styles.top}>
                         <View>
                             <Text style={styles.hello}>
-                                Good morning,
+                                {getTeacherGreeting(currentHour)}
                             </Text>
 
                             <Text style={styles.name}>
@@ -111,16 +129,13 @@ export function DashboardScreen() {
                             </Text>
                         </View>
 
-                        <View style={styles.avatar}>
-                            <Text style={styles.avatarText}>
-                                {dashboard.teacher.name
-                                    .split(/\s+/)
-                                    .slice(0, 2)
-                                    .map(part => part.charAt(0))
-                                    .join('')
-                                    .toUpperCase()}
-                            </Text>
-                        </View>
+                        <TeacherAvatar
+                            name={dashboard.teacher.name}
+                            photoUrl={dashboard.teacher.photo_url}
+                            size={46}
+                            borderRadius={16}
+                            fontSize={14}
+                        />
                     </View>
                 ) : null}
 
@@ -188,6 +203,7 @@ export function DashboardScreen() {
                 <SectionTitle
                     title="Today's schedule"
                     action="View routine"
+                    onActionPress={() => setShowRoutine(true)}
                 />
 
                 {dashboard?.schedule.map(item => (
@@ -313,20 +329,6 @@ const styles = StyleSheet.create({
         fontSize: 12,
         textAlign: 'center',
         padding: 18,
-    },
-
-    avatar: {
-        width: 46,
-        height: 46,
-        borderRadius: 16,
-        backgroundColor: '#DDE6FF',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-
-    avatarText: {
-        fontWeight: '800',
-        color: COLORS.primary,
     },
 
     banner: {

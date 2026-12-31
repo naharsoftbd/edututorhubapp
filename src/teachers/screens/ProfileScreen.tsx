@@ -17,7 +17,7 @@ import {
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { Screen, Card } from '../components/UI';
+import { Screen, Card, TeacherAvatar } from '../components/UI';
 
 import { COLORS } from '../../theme';
 import {
@@ -255,16 +255,13 @@ const ProfileScreen = (props) => {
 
                 {profile ? (
                     <Card style={styles.profile}>
-                        <View style={styles.avatar}>
-                            <Text style={styles.initials}>
-                                {profile.name
-                                    .split(/\s+/)
-                                    .slice(0, 2)
-                                    .map(part => part.charAt(0))
-                                    .join('')
-                                    .toUpperCase()}
-                            </Text>
-                        </View>
+                        <TeacherAvatar
+                            name={profile.name}
+                            photoUrl={profile.photo_url}
+                            size={66}
+                            borderRadius={22}
+                            fontSize={20}
+                        />
 
                         <Text style={styles.name}>
                             {profile.name}
@@ -557,21 +554,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         padding: 22,
         marginBottom: 16,
-    },
-
-    avatar: {
-        width: 66,
-        height: 66,
-        borderRadius: 22,
-        backgroundColor: '#DDE6FF',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-
-    initials: {
-        fontSize: 20,
-        fontWeight: '800',
-        color: COLORS.primary,
     },
 
     name: {

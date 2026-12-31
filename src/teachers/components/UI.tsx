@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 import {
+    Image,
     View,
     Text,
     StyleSheet,
     ViewStyle,
+    Pressable,
 } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -39,14 +41,69 @@ export function Card({ children, style }: CardProps) {
     );
 }
 
+interface TeacherAvatarProps {
+    name: string;
+    photoUrl: string | null;
+    size: number;
+    borderRadius: number;
+    fontSize: number;
+}
+
+export function TeacherAvatar({
+    name,
+    photoUrl,
+    size,
+    borderRadius,
+    fontSize,
+}: TeacherAvatarProps) {
+    const [imageFailed, setImageFailed] = useState(false);
+
+    useEffect(() => {
+        setImageFailed(false);
+    }, [photoUrl]);
+
+    const initials = name
+        .split(/\s+/)
+        .slice(0, 2)
+        .map(part => part.charAt(0))
+        .join('')
+        .toUpperCase();
+    const avatarStyle = [
+        styles.teacherAvatar,
+        { width: size, height: size, borderRadius },
+    ];
+
+    if (photoUrl && !imageFailed) {
+        return (
+            <Image
+                accessibilityLabel={`${name}'s profile photo`}
+                source={{ uri: photoUrl }}
+                resizeMode="cover"
+                style={avatarStyle}
+                onError={() => setImageFailed(true)}
+            />
+        );
+    }
+
+    return (
+        <View style={avatarStyle}>
+            <Text style={[styles.teacherAvatarText, { fontSize }]}>
+                {initials || '?'}
+            </Text>
+        </View>
+    );
+}
+
 interface SectionTitleProps {
     title: string;
     action?: string;
+    onActionPress?: () => void;
 }
 
 export function SectionTitle({
     title,
     action,
+    onActionPress,
 }: SectionTitleProps) {
     return (
         <View style={styles.sectionRow}>
@@ -54,7 +111,22 @@ export function SectionTitle({
                 {title}
             </Text>
 
-            {action ? (
+            {action && onActionPress ? (
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={action}
+                    onPress={onActionPress}
+                    hitSlop={12}
+                    style={({ pressed }) => [
+                        styles.actionButton,
+                        pressed && styles.actionButtonPressed,
+                    ]}
+                >
+                    <Text style={styles.actionButtonText}>
+                        {action}
+                    </Text>
+                </Pressable>
+            ) : action ? (
                 <Text style={styles.action}>
                     {action}
                 </Text>
@@ -109,6 +181,18 @@ const styles = StyleSheet.create({
         borderColor: COLORS.border,
     },
 
+    teacherAvatar: {
+        backgroundColor: '#DDE6FF',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+    },
+
+    teacherAvatarText: {
+        fontWeight: '800',
+        color: COLORS.primary,
+    },
+
     sectionRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
@@ -125,6 +209,26 @@ const styles = StyleSheet.create({
 
     action: {
         color: COLORS.primary,
+        fontSize: 12,
+        fontWeight: '700',
+    },
+
+    actionButton: {
+        minHeight: 40,
+        minWidth: 44,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        borderRadius: 10,
+        backgroundColor: COLORS.primary,
+    },
+
+    actionButtonPressed: {
+        opacity: 0.72,
+    },
+
+    actionButtonText: {
+        color: '#FFFFFF',
         fontSize: 12,
         fontWeight: '700',
     },

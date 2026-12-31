@@ -8,6 +8,7 @@ export type AttendanceStatus = 'Present' | 'Absent' | 'Late';
 export interface TeacherProfile {
     id: number;
     name: string;
+    photo_url: string | null;
     designation: string | null;
     school: string;
     email: string | null;
@@ -58,6 +59,18 @@ export interface TeacherDashboard {
         attendance_rate: number;
         pending_homework: number;
     };
+}
+
+export interface TeacherRoutine {
+    id: number;
+    day: string;
+    day_number: number;
+    start_time: string;
+    end_time: string;
+    subject: string;
+    class_name: string;
+    section: string;
+    room: string | null;
 }
 
 export interface AttendanceRoster {
@@ -146,6 +159,11 @@ export async function getTeacherProfile(): Promise<TeacherProfile> {
 
 export async function getTeacherDashboard(): Promise<TeacherDashboard> {
     const response = await api.get<{ data: TeacherDashboard }>('/teacher/dashboard');
+    return response.data.data;
+}
+
+export async function getTeacherRoutine(): Promise<TeacherRoutine[]> {
+    const response = await api.get<{ data: TeacherRoutine[] }>('/teacher/routine');
     return response.data.data;
 }
 
