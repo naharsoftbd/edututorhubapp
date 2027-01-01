@@ -73,6 +73,18 @@ export interface TeacherRoutine {
     room: string | null;
 }
 
+export interface TeacherExamRoutine {
+    id: number;
+    exam: string;
+    subject: string;
+    class_name: string;
+    section: string;
+    date: string | null;
+    start_time: string;
+    end_time: string;
+    room: string | null;
+}
+
 export interface TeacherMarkExam {
     id: number;
     name: string;
@@ -216,6 +228,11 @@ export async function getTeacherDashboard(): Promise<TeacherDashboard> {
 
 export async function getTeacherRoutine(): Promise<TeacherRoutine[]> {
     const response = await api.get<{ data: TeacherRoutine[] }>('/teacher/routine');
+    return response.data.data;
+}
+
+export async function getTeacherExamRoutine(): Promise<TeacherExamRoutine[]> {
+    const response = await api.get<{ data: TeacherExamRoutine[] }>('/teacher/exam-routine');
     return response.data.data;
 }
 

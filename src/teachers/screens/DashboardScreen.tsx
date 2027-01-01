@@ -31,6 +31,7 @@ import {
 } from '../api';
 import type { TeacherDashboard, TeacherEmployeeAttendance } from '../api';
 import { TeacherRoutineScreen } from './RoutineScreen';
+import { TeacherExamRoutineScreen } from './ExamRoutineScreen';
 import { TeacherMarksScreen } from './MarksEntryScreen';
 import { getTeacherGreeting } from '../greeting';
 import {
@@ -81,6 +82,7 @@ export function DashboardScreen() {
     const [dashboard, setDashboard] = useState<TeacherDashboard | null>(null);
     const [error, setError] = useState('');
     const [showRoutine, setShowRoutine] = useState(false);
+    const [showExamRoutine, setShowExamRoutine] = useState(false);
     const [showMarks, setShowMarks] = useState(false);
     const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
     const [employeeAttendance, setEmployeeAttendance] = useState<TeacherEmployeeAttendance | null>(null);
@@ -171,6 +173,9 @@ export function DashboardScreen() {
 
     if (showRoutine) {
         return <TeacherRoutineScreen onBack={() => setShowRoutine(false)} />;
+    }
+    if (showExamRoutine) {
+        return <TeacherExamRoutineScreen onBack={() => setShowExamRoutine(false)} />;
     }
     if (showMarks) {
         return <TeacherMarksScreen onBack={() => setShowMarks(false)} />;
@@ -378,8 +383,9 @@ export function DashboardScreen() {
 
                 <View style={styles.quick}>
                     <Quick
-                        icon="checkmark-circle-outline"
-                        label="Take attendance"
+                        icon="calendar-outline"
+                        label="Exam Routine"
+                        onPress={() => setShowExamRoutine(true)}
                     />
 
                     <Quick
