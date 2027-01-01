@@ -1,6 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
     StudentDashboardScreen,
@@ -50,6 +51,8 @@ const TAB_BAR_ICONS: Record<string, (props: TabIconProps) => React.ReactNode> = 
 };
 
 export default function StudentApp() {
+    const insets = useSafeAreaInsets();
+
     return (
         <Tab.Navigator
             screenOptions={({ route }) => ({
@@ -57,9 +60,9 @@ export default function StudentApp() {
                 tabBarActiveTintColor: '#764ba2',
                 tabBarInactiveTintColor: '#8d99ae',
                 tabBarStyle: {
-                    height: 70,
+                    height: 70 + insets.bottom,
                     paddingTop: 9,
-                    paddingBottom: 12,
+                    paddingBottom: 12 + insets.bottom,
                     backgroundColor: '#FFFFFF',
                     borderTopLeftRadius: 20,
                     borderTopRightRadius: 20,

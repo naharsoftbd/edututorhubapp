@@ -10,6 +10,7 @@ import {
 } from '@react-navigation/bottom-tabs';
 
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DashboardScreen } from '../../src/teachers/screens/DashboardScreen';
 import { AttendanceScreen } from '../../src/teachers/screens/AttendanceScreen';
@@ -30,6 +31,8 @@ export type RootTabParamList = {
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
 export default function TeacherApp() {
+    const insets = useSafeAreaInsets();
+
     return (
         <>
             <StatusBar
@@ -44,7 +47,11 @@ export default function TeacherApp() {
                         tabBarActiveTintColor: COLORS.primary,
                         tabBarInactiveTintColor: COLORS.muted,
 
-                        tabBarStyle: styles.tabBar,
+                        tabBarStyle: {
+                            ...styles.tabBar,
+                            height: 66 + insets.bottom,
+                            paddingBottom: 9 + insets.bottom,
+                        },
 
                         tabBarLabelStyle: {
                             fontSize: 11,

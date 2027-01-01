@@ -13,7 +13,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationProp, ParamListBase, useFocusEffect, useNavigation } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS } from '../theme';
 import {
@@ -60,6 +60,7 @@ type CommonTab = typeof COMMON_TABS[number]['key'];
 
 export default function CommonDashboardScreen() {
     const navigation = useNavigation<NavigationProp<ParamListBase>>();
+    const insets = useSafeAreaInsets();
     const [activeTab, setActiveTab] = useState<CommonTab>('home');
     const [dashboard, setDashboard] = useState<CommonDashboard | null>(null);
     const [loading, setLoading] = useState(true);
@@ -247,7 +248,7 @@ export default function CommonDashboardScreen() {
     ];
 
     return (
-        <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+        <SafeAreaView style={styles.safeArea} edges={['top']}>
             <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
                 <View style={styles.header}>
                     <View>
@@ -435,7 +436,7 @@ export default function CommonDashboardScreen() {
                     </>
                 ) : null}
             </ScrollView>
-            <View style={styles.tabBar}>
+            <View style={[styles.tabBar, { paddingBottom: 6 + insets.bottom }]}>
                 {COMMON_TABS.map(tab => {
                     const selected = activeTab === tab.key;
                     return (
