@@ -16,7 +16,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
     NavigationProp,
     ParamListBase,
+    RouteProp,
     useNavigation,
+    useRoute,
 } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import LinearGradient from 'react-native-linear-gradient';
@@ -24,6 +26,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { COLORS as APP_COLORS } from '../../theme';
 import {
+    changeStudentPassword,
     getStudentApiErrorMessage,
     getStudentAttendance,
     getStudentDashboard,
@@ -64,6 +67,10 @@ const COLORS = {
     orange: '#fb8500',
     red: '#e63946',
     purple: '#7209b7',
+};
+
+type StudentRecordsRouteParams = {
+    Records: { section?: 'all' | 'attendance' | 'exam-routine' | 'results' | 'fees' } | undefined;
 };
 
 function Page({ children }: { children: React.ReactNode }) {
@@ -174,14 +181,44 @@ export function StudentDashboardScreen() {
 
     const hour = new Date().getHours();
     const greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
-    const quickActions = [
+    const quickActions: Array<{
+        icon: string;
+        label: string;
+        tab: string;
+        color: string;
+        recordSection?: 'attendance' | 'exam-routine' | 'results' | 'fees';
+    }> = [
         { icon: 'calendar-outline', label: 'Timetable', tab: 'Schedule', color: '#4361ee' },
-        { icon: 'checkmark-done-outline', label: 'Attendance', tab: 'Records', color: '#2a9d8f' },
+        {
+            icon: 'checkmark-done-outline',
+            label: 'Attendance',
+            tab: 'Records',
+            recordSection: 'attendance',
+            color: '#2a9d8f',
+        },
         { icon: 'book-outline', label: 'Homework', tab: 'Homework', color: '#fb8500' },
         { icon: 'megaphone-outline', label: 'Notices', tab: 'Records', color: '#f72585' },
-        { icon: 'school-outline', label: 'Exams', tab: 'Records', color: '#f72585' },
-        { icon: 'stats-chart-outline', label: 'Results', tab: 'Records', color: '#2a9d8f' },
-        { icon: 'wallet-outline', label: 'Fees', tab: 'Records', color: '#7209b7' },
+        {
+            icon: 'school-outline',
+            label: 'Exam Routine',
+            tab: 'Records',
+            recordSection: 'exam-routine',
+            color: '#f72585',
+        },
+        {
+            icon: 'stats-chart-outline',
+            label: 'Results',
+            tab: 'Records',
+            recordSection: 'results',
+            color: '#2a9d8f',
+        },
+        {
+            icon: 'wallet-outline',
+            label: 'Fee History',
+            tab: 'Records',
+            recordSection: 'fees',
+            color: '#7209b7',
+        },
         { icon: 'person-outline', label: 'Profile', tab: 'Profile', color: '#4361ee' },
     ];
 
@@ -223,8 +260,8 @@ export function StudentDashboardScreen() {
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={styles.headerIconButton}
-                                onPress={() => navigation.navigate('Profile')}
-                                accessibilityLabel="Open student profile"
+                                onPress={() => navigation.navigate('Settings')}
+                                accessibilityLabel="Open student settings"
                             >
                                 <Ionicons name="settings-outline" size={22} color="#FFFFFF" />
                             </TouchableOpacity>
@@ -281,7 +318,11 @@ export function StudentDashboardScreen() {
                                         icon={action.icon}
                                         label={action.label}
                                         color={action.color}
-                                        onPress={() => navigation.navigate(action.tab)}
+                                        onPress={() => action.tab === 'Records'
+                                            ? navigation.navigate('Records', {
+                                                section: action.recordSection ?? 'all',
+                                            })
+                                            : navigation.navigate(action.tab)}
                                     />
                                 ))}
                             </View>
@@ -607,7 +648,172 @@ function StatusBadge({ status }: { status: string }) {
     );
 }
 
+function StudentAttendanceChart({ records }: { records: StudentAttendance['records'] }) {
+    const [range, setRange] = useState<'month' | 'week'>('month');
+    const [anchorDate, setAnchorDate] = useState(() => new Date());
+    const statusByDate = records.reduce<Record<string, StudentAttendance['records'][number]['status']>>(
+        (statuses, record) => {
+            statuses[record.date] = record.status;
+            return statuses;
+        },
+        {},
+    );
+    const visibleDates: Date[] = [];
+
+    if (range === 'month') {
+        const monthLength = new Date(anchorDate.getFullYear(), anchorDate.getMonth() + 1, 0).getDate();
+        for (let day = 1; day <= monthLength; day += 1) {
+            visibleDates.push(new Date(anchorDate.getFullYear(), anchorDate.getMonth(), day));
+        }
+    } else {
+        const weekStart = new Date(
+            anchorDate.getFullYear(),
+            anchorDate.getMonth(),
+            anchorDate.getDate() - anchorDate.getDay(),
+        );
+        for (let day = 0; day < 7; day += 1) {
+            const date = new Date(weekStart);
+            date.setDate(weekStart.getDate() + day);
+            visibleDates.push(date);
+        }
+    }
+
+    const firstWeekday = range === 'month'
+        ? new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1).getDay()
+        : 0;
+    const calendarCells: Array<Date | null> = Array.from({ length: firstWeekday }, () => null);
+    calendarCells.push(...visibleDates);
+    const selectedStatuses = visibleDates.map(date => {
+        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        return statusByDate[key];
+    }).filter((status): status is StudentAttendance['records'][number]['status'] => Boolean(status));
+    const presentCount = selectedStatuses.filter(status => status !== 'Absent').length;
+    const absentCount = selectedStatuses.filter(status => status === 'Absent').length;
+    const lateCount = selectedStatuses.filter(status => status === 'Late').length;
+    const attendanceRate = selectedStatuses.length
+        ? Math.round((presentCount / selectedStatuses.length) * 100)
+        : 0;
+    const rangeLabel = range === 'month'
+        ? anchorDate.toLocaleDateString([], { month: 'long', year: 'numeric' })
+        : `${visibleDates[0].toLocaleDateString([], { month: 'short', day: 'numeric' })} – ${visibleDates[6].toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+
+    const moveRange = (direction: -1 | 1) => {
+        setAnchorDate(current => {
+            const nextDate = new Date(current);
+            if (range === 'month') {
+                nextDate.setDate(1);
+                nextDate.setMonth(nextDate.getMonth() + direction);
+            } else {
+                nextDate.setDate(nextDate.getDate() + (direction * 7));
+            }
+            return nextDate;
+        });
+    };
+
+    return (
+        <View>
+            <View style={styles.attendanceRangePicker}>
+                {(['month', 'week'] as const).map(option => (
+                    <Pressable
+                        key={option}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: range === option }}
+                        onPress={() => setRange(option)}
+                        style={[
+                            styles.attendanceRangeOption,
+                            range === option && styles.attendanceRangeOptionActive,
+                        ]}
+                    >
+                        <Text
+                            style={[
+                                styles.attendanceRangeText,
+                                range === option && styles.attendanceRangeTextActive,
+                            ]}
+                        >
+                            {option === 'month' ? 'Month' : 'Week'}
+                        </Text>
+                    </Pressable>
+                ))}
+            </View>
+            <View style={styles.attendancePeriodPicker}>
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Previous ${range}`}
+                    onPress={() => moveRange(-1)}
+                    style={styles.attendancePeriodButton}
+                >
+                    <Ionicons name="chevron-back" size={20} color={COLORS.primary} />
+                </Pressable>
+                <Text style={styles.attendancePeriodLabel}>{rangeLabel}</Text>
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Next ${range}`}
+                    onPress={() => moveRange(1)}
+                    style={styles.attendancePeriodButton}
+                >
+                    <Ionicons name="chevron-forward" size={20} color={COLORS.primary} />
+                </Pressable>
+            </View>
+
+            <View style={styles.attendanceWeekdays}>
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                    <Text key={day} style={styles.attendanceWeekday}>{day}</Text>
+                ))}
+            </View>
+            <View style={styles.attendanceCalendar}>
+                {calendarCells.map((date, index) => {
+                    if (!date) {
+                        return <View key={`empty-${index}`} style={styles.attendanceCalendarDay} />;
+                    }
+
+                    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+                    const status = statusByDate[key];
+                    const statusStyle = status === 'Present'
+                        ? styles.attendanceCalendarPresent
+                        : status === 'Absent'
+                            ? styles.attendanceCalendarAbsent
+                            : status === 'Late'
+                                ? styles.attendanceCalendarLate
+                                : styles.attendanceCalendarUnrecorded;
+
+                    return (
+                        <View
+                            key={key}
+                            accessibilityLabel={`${key}: ${status ?? 'not recorded'}`}
+                            style={[styles.attendanceCalendarDay, statusStyle]}
+                        >
+                            <Text style={styles.attendanceCalendarNumber}>{date.getDate()}</Text>
+                            <Text style={styles.attendanceCalendarStatus}>
+                                {status === 'Present' ? 'P' : status === 'Absent' ? 'A' : status === 'Late' ? 'L' : ''}
+                            </Text>
+                        </View>
+                    );
+                })}
+            </View>
+
+            <View style={styles.attendanceLegend}>
+                <Text style={styles.attendanceLegendItem}>P Present</Text>
+                <Text style={styles.attendanceLegendItem}>L Late</Text>
+                <Text style={styles.attendanceLegendItem}>A Absent</Text>
+            </View>
+            <View style={styles.attendanceStats}>
+                <Text style={styles.attendanceStat}>Rate {attendanceRate}%</Text>
+                <Text style={styles.attendanceStat}>Present {presentCount - lateCount}</Text>
+                <Text style={styles.attendanceStat}>Late {lateCount}</Text>
+                <Text style={styles.attendanceStat}>Absent {absentCount}</Text>
+            </View>
+            {!selectedStatuses.length ? (
+                <EmptyMessage message="No attendance has been recorded for this period." />
+            ) : null}
+        </View>
+    );
+}
+
 export function StudentRecordsScreen() {
+    const route = useRoute<RouteProp<StudentRecordsRouteParams, 'Records'>>();
+    const [recordSection, setRecordSection] = useState<
+        'all' | 'attendance' | 'exam-routine' | 'results' | 'fees'
+    >('all');
     const [attendance, setAttendance] = useState<StudentAttendance | null>(null);
     const [notices, setNotices] = useState<StudentNotice[]>([]);
     const [exams, setExams] = useState<StudentExam[]>([]);
@@ -615,6 +821,12 @@ export function StudentRecordsScreen() {
     const [fees, setFees] = useState<StudentFees | null>(null);
     const [loading, setLoading] = useState(true);
     const [errors, setErrors] = useState<Record<string, string>>({});
+
+    useEffect(() => {
+        if (route.params?.section) {
+            setRecordSection(route.params.section);
+        }
+    }, [route.params?.section]);
 
     useEffect(() => {
         let active = true;
@@ -660,37 +872,61 @@ export function StudentRecordsScreen() {
 
     return (
         <Page>
-            <PageTitle title="Student Records" subtitle="Attendance, notices, exams, and fee history." />
+            <PageTitle
+                title={recordSection === 'exam-routine'
+                    ? 'Exam Routine'
+                    : recordSection === 'results'
+                        ? 'Results'
+                        : recordSection === 'fees'
+                            ? 'Fee History'
+                            : recordSection === 'attendance'
+                                ? 'Attendance'
+                        : 'Student Records'}
+                subtitle={recordSection === 'exam-routine'
+                    ? 'Check your published exam dates and times.'
+                    : recordSection === 'results'
+                        ? 'Review your published exam results.'
+                        : recordSection === 'fees'
+                            ? 'Review your invoices, balances, and payment history.'
+                            : recordSection === 'attendance'
+                                ? 'Review your attendance by month or week.'
+                        : 'Attendance, notices, exams, and fee history.'}
+            />
+            {recordSection !== 'all' ? (
+                <Pressable
+                    style={styles.secondaryButton}
+                    onPress={() => setRecordSection('all')}
+                >
+                    <Text style={styles.secondaryButtonText}>View all records</Text>
+                </Pressable>
+            ) : null}
             {loading ? <LoadingIndicator /> : null}
 
-            <SectionHeading title="Attendance" />
-            <Panel>
-                <ErrorMessage message={errors.attendance ?? ''} />
-                {attendance ? (
-                    <>
-                        <Text style={styles.summaryText}>
-                            {attendance.summary.rate}% attendance · {attendance.summary.present} present · {attendance.summary.absent} absent
-                        </Text>
-                        {attendance.records.slice(0, 8).map((record, index) => (
-                            <View key={`${record.date}-${index}`} style={styles.rowBetween}>
-                                <Text style={styles.muted}>{formatDate(record.date)}</Text>
-                                <StatusBadge status={record.status} />
-                            </View>
-                        ))}
-                        {!attendance.records.length ? <EmptyMessage message="No attendance has been recorded." /> : null}
-                    </>
-                ) : null}
-            </Panel>
+            {recordSection === 'all' || recordSection === 'attendance' ? (
+                <View>
+                    <SectionHeading title="Attendance" />
+                    <Panel>
+                        <ErrorMessage message={errors.attendance ?? ''} />
+                        <StudentAttendanceChart records={attendance?.records ?? []} />
+                    </Panel>
+                </View>
+            ) : null}
 
-            <SectionHeading title="Notices" />
-            <Panel>
-                <ErrorMessage message={errors.notices ?? ''} />
-                {notices.length ? notices.map(notice => (
-                    <NoticeRow key={notice.id} notice={notice} />
-                )) : !errors.notices ? <EmptyMessage message="No published notices." /> : null}
-            </Panel>
+            {recordSection === 'all' ? (
+                <>
+                    <SectionHeading title="Notices" />
+                    <Panel>
+                        <ErrorMessage message={errors.notices ?? ''} />
+                        {notices.length ? notices.map(notice => (
+                            <NoticeRow key={notice.id} notice={notice} />
+                        )) : !errors.notices ? <EmptyMessage message="No published notices." /> : null}
+                    </Panel>
+                </>
+            ) : null}
 
-            <SectionHeading title="Exam schedule" />
+            {recordSection === 'all' || recordSection === 'exam-routine' ? (
+                <>
+                    <SectionHeading title="Exam schedule" />
             <Panel>
                 <ErrorMessage message={errors.exams ?? ''} />
                 {exams.length ? exams.map(exam => (
@@ -704,9 +940,13 @@ export function StudentRecordsScreen() {
                         </View>
                     </View>
                 )) : !errors.exams ? <EmptyMessage message="No exam schedule has been published." /> : null}
-            </Panel>
+                    </Panel>
+                </>
+            ) : null}
 
-            <SectionHeading title="Published results" />
+            {recordSection === 'all' || recordSection === 'results' ? (
+                <>
+                    <SectionHeading title="Published results" />
             <Panel>
                 <ErrorMessage message={errors.results ?? ''} />
                 {results.length ? results.map(result => (
@@ -725,9 +965,13 @@ export function StudentRecordsScreen() {
                         ))}
                     </View>
                 )) : !errors.results ? <EmptyMessage message="No results have been published." /> : null}
-            </Panel>
+                    </Panel>
+                </>
+            ) : null}
 
-            <SectionHeading title="Fees" />
+            {recordSection === 'all' || recordSection === 'fees' ? (
+                <>
+                    <SectionHeading title="Fees" />
             <Panel>
                 <ErrorMessage message={errors.fees ?? ''} />
                 {fees ? (
@@ -763,6 +1007,8 @@ export function StudentRecordsScreen() {
                     </>
                 ) : null}
             </Panel>
+                </>
+            ) : null}
         </Page>
     );
 }
@@ -897,6 +1143,131 @@ export function StudentProfileScreen() {
                     {savingLogout ? 'Logging out...' : 'Log out'}
                 </Text>
             </Pressable>
+        </Page>
+    );
+}
+
+export function StudentSettingsScreen() {
+    const [passwordModalVisible, setPasswordModalVisible] = useState(false);
+    const [savingPassword, setSavingPassword] = useState(false);
+    const [currentPassword, setCurrentPassword] = useState('');
+    const [newPassword, setNewPassword] = useState('');
+    const [passwordConfirmation, setPasswordConfirmation] = useState('');
+    const [passwordError, setPasswordError] = useState('');
+
+    const closePasswordModal = () => {
+        setPasswordModalVisible(false);
+        setCurrentPassword('');
+        setNewPassword('');
+        setPasswordConfirmation('');
+        setPasswordError('');
+    };
+
+    const submitPasswordChange = async () => {
+        if (!currentPassword || !newPassword || !passwordConfirmation) {
+            setPasswordError('Complete all password fields.');
+            return;
+        }
+        if (newPassword.length < 8) {
+            setPasswordError('Your new password must be at least 8 characters.');
+            return;
+        }
+        if (newPassword !== passwordConfirmation) {
+            setPasswordError('The new password and confirmation do not match.');
+            return;
+        }
+
+        setSavingPassword(true);
+        setPasswordError('');
+        try {
+            await changeStudentPassword(currentPassword, newPassword, passwordConfirmation);
+            closePasswordModal();
+            Alert.alert('Password updated', 'Your password was changed successfully.');
+        } catch (requestError) {
+            setPasswordError(getStudentApiErrorMessage(requestError));
+        } finally {
+            setSavingPassword(false);
+        }
+    };
+
+    return (
+        <Page>
+            <PageTitle title="Settings" subtitle="Manage your student account security." />
+            <Panel>
+                <SectionHeading title="Security" />
+                <Text style={styles.muted}>Update your account password to keep it secure.</Text>
+                <Pressable
+                    style={styles.secondaryButton}
+                    onPress={() => {
+                        setPasswordError('');
+                        setPasswordModalVisible(true);
+                    }}
+                >
+                    <Text style={styles.secondaryButtonText}>Change password</Text>
+                </Pressable>
+            </Panel>
+            <Modal
+                visible={passwordModalVisible}
+                transparent
+                animationType="slide"
+                onRequestClose={() => {
+                    if (!savingPassword) {
+                        closePasswordModal();
+                    }
+                }}
+            >
+                <View style={styles.modalBackdrop}>
+                    <View style={styles.modalPanel}>
+                        <View style={styles.rowBetween}>
+                            <Text style={styles.modalTitle}>Change password</Text>
+                            <Pressable
+                                onPress={closePasswordModal}
+                                disabled={savingPassword}
+                                accessibilityLabel="Close change password"
+                            >
+                                <Ionicons name="close" size={24} color={COLORS.text} />
+                            </Pressable>
+                        </View>
+                        <TextInput
+                            value={currentPassword}
+                            onChangeText={setCurrentPassword}
+                            placeholder="Current password"
+                            secureTextEntry
+                            autoCapitalize="none"
+                            autoComplete="current-password"
+                            style={styles.passwordInput}
+                        />
+                        <TextInput
+                            value={newPassword}
+                            onChangeText={setNewPassword}
+                            placeholder="New password (at least 8 characters)"
+                            secureTextEntry
+                            autoCapitalize="none"
+                            autoComplete="new-password"
+                            style={styles.passwordInput}
+                        />
+                        <TextInput
+                            value={passwordConfirmation}
+                            onChangeText={setPasswordConfirmation}
+                            placeholder="Confirm new password"
+                            secureTextEntry
+                            autoCapitalize="none"
+                            autoComplete="new-password"
+                            style={styles.passwordInput}
+                        />
+                        <ErrorMessage message={passwordError} />
+                        <Pressable
+                            style={[styles.primaryButton, savingPassword && styles.disabledButton]}
+                            disabled={savingPassword}
+                            onPress={submitPasswordChange}
+                        >
+                            <Text style={styles.primaryButtonText}>
+                                {savingPassword ? 'Updating...' : 'Update password'}
+                            </Text>
+                        </Pressable>
+                    </View>
+                </View>
+            </Modal>
         </Page>
     );
 }
@@ -1263,6 +1634,16 @@ const styles = StyleSheet.create({
         marginTop: 14,
         color: COLORS.text,
     },
+    passwordInput: {
+        height: 48,
+        backgroundColor: COLORS.surface,
+        borderColor: COLORS.border,
+        borderWidth: 1,
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        marginTop: 12,
+        color: COLORS.text,
+    },
     primaryButton: {
         alignItems: 'center',
         backgroundColor: COLORS.primary,
@@ -1289,6 +1670,124 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '700',
         marginBottom: 7,
+    },
+    attendanceRangePicker: {
+        flexDirection: 'row',
+        backgroundColor: COLORS.background,
+        borderRadius: 10,
+        padding: 3,
+    },
+    attendanceRangeOption: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 8,
+        borderRadius: 8,
+    },
+    attendanceRangeOptionActive: {
+        backgroundColor: COLORS.surface,
+    },
+    attendanceRangeText: {
+        color: COLORS.muted,
+        fontSize: 12,
+        fontWeight: '600',
+        textTransform: 'capitalize',
+    },
+    attendanceRangeTextActive: {
+        color: COLORS.primary,
+        fontWeight: '800',
+    },
+    attendancePeriodPicker: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginTop: 10,
+        marginBottom: 8,
+    },
+    attendancePeriodButton: {
+        width: 36,
+        height: 36,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 10,
+        backgroundColor: COLORS.background,
+    },
+    attendancePeriodLabel: {
+        color: COLORS.text,
+        fontSize: 14,
+        fontWeight: '800',
+    },
+    attendanceWeekdays: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginBottom: 5,
+    },
+    attendanceWeekday: {
+        width: '13.5%',
+        color: COLORS.muted,
+        fontSize: 10,
+        fontWeight: '700',
+        textAlign: 'center',
+    },
+    attendanceCalendar: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        rowGap: 4,
+    },
+    attendanceCalendarDay: {
+        width: '13.5%',
+        minHeight: 48,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 8,
+        marginBottom: 2,
+    },
+    attendanceCalendarPresent: {
+        backgroundColor: '#E4F6F0',
+    },
+    attendanceCalendarAbsent: {
+        backgroundColor: '#FDEBEC',
+    },
+    attendanceCalendarLate: {
+        backgroundColor: '#FFF2DF',
+    },
+    attendanceCalendarUnrecorded: {
+        backgroundColor: COLORS.background,
+    },
+    attendanceCalendarNumber: {
+        color: COLORS.text,
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    attendanceCalendarStatus: {
+        minHeight: 12,
+        color: COLORS.muted,
+        fontSize: 9,
+        fontWeight: '800',
+    },
+    attendanceLegend: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+        marginTop: 10,
+    },
+    attendanceLegendItem: {
+        color: COLORS.muted,
+        fontSize: 10,
+        fontWeight: '600',
+    },
+    attendanceStats: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginTop: 12,
+        paddingTop: 10,
+        borderTopWidth: 1,
+        borderTopColor: COLORS.border,
+    },
+    attendanceStat: {
+        color: COLORS.text,
+        fontSize: 10,
+        fontWeight: '700',
     },
     resultItem: {
         borderBottomWidth: 1,

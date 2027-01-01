@@ -27,12 +27,16 @@ import {
     getTeacherDashboard,
     getTeacherEmployeeAttendance,
     checkInEmployee,
+    checkOutEmployee,
 } from '../api';
 import type { TeacherDashboard, TeacherEmployeeAttendance } from '../api';
 import { TeacherRoutineScreen } from './RoutineScreen';
 import { TeacherMarksScreen } from './MarksEntryScreen';
 import { getTeacherGreeting } from '../greeting';
-import { getEmployeeCheckInLocation } from '../employeeLocation';
+import {
+    CHECK_IN_RADIUS_METERS,
+    getEmployeeCheckInLocation,
+} from '../employeeLocation';
 
 interface StatProps {
     icon: string;
@@ -134,7 +138,7 @@ export function DashboardScreen() {
     );
 
     const handleEmployeeCheckIn = async () => {
-        if (checkingIn || employeeAttendance?.checked_in) {
+        if (checkingIn || employeeAttendance?.checked_out) {
             return;
         }
 
@@ -143,13 +147,21 @@ export function DashboardScreen() {
         setCheckInMessage('');
         try {
             const location = await getEmployeeCheckInLocation();
-            const attendance = await checkInEmployee({
+            const checkInInput = {
                 latitude: location.latitude,
                 longitude: location.longitude,
                 captured_at: location.capturedAt,
-            });
+            };
+            const checkingOut = Boolean(employeeAttendance?.checked_in);
+            const attendance = checkingOut
+                ? await checkOutEmployee(checkInInput)
+                : await checkInEmployee(checkInInput);
             setEmployeeAttendance(attendance);
-            setCheckInMessage('Your check-in time and GPS location were saved.');
+            setCheckInMessage(
+                checkingOut
+                    ? 'Your check-out time was saved.'
+                    : 'Your check-in time and GPS location were saved.',
+            );
         } catch (requestError) {
             setCheckInError(getApiErrorMessage(requestError));
         } finally {
@@ -242,7 +254,7 @@ export function DashboardScreen() {
                 <View style={styles.stats}>
                     <Stat
                         icon="checkmark-done-outline"
-                        label="Attendance"
+                        label="Today's attendance"
                         value={`${dashboard?.stats.attendance_rate ?? 0}%`}
                         tint={COLORS.green}
                     />
@@ -313,7 +325,14 @@ export function DashboardScreen() {
                             <Text style={styles.checkInSubtitle}>
                                 {attendanceLoading
                                     ? 'Loading today\'s attendance...'
-                                    : employeeAttendance?.checked_in
+                                    : employeeAttendance?.checked_out
+                                        ? employeeAttendance.checked_out_at
+                                            ? `Checked out at ${new Date(employeeAttendance.checked_out_at).toLocaleTimeString([], {
+                                                hour: 'numeric',
+                                                minute: '2-digit',
+                                            })}`
+                                            : 'Checked out today.'
+                                        : employeeAttendance?.checked_in
                                         ? employeeAttendance.checked_in_at
                                             ? `Checked in at ${new Date(employeeAttendance.checked_in_at).toLocaleTimeString([], {
                                                 hour: 'numeric',
@@ -326,10 +345,10 @@ export function DashboardScreen() {
                         <Pressable
                             accessibilityRole="button"
                             onPress={handleEmployeeCheckIn}
-                            disabled={attendanceLoading || checkingIn || Boolean(employeeAttendance?.checked_in)}
+                            disabled={attendanceLoading || checkingIn || Boolean(employeeAttendance?.checked_out)}
                             style={[
                                 styles.checkInButton,
-                                (attendanceLoading || checkingIn || employeeAttendance?.checked_in)
+                                (attendanceLoading || checkingIn || employeeAttendance?.checked_out)
                                     && styles.checkInButtonDisabled,
                             ]}
                         >
@@ -337,13 +356,17 @@ export function DashboardScreen() {
                                 <ActivityIndicator size="small" color="#FFFFFF" />
                             ) : (
                                 <Text style={styles.checkInButtonText}>
-                                    {employeeAttendance?.checked_in ? 'Done' : 'Check In'}
+                                    {employeeAttendance?.checked_out
+                                        ? 'Done'
+                                        : employeeAttendance?.checked_in
+                                            ? 'Check Out'
+                                            : 'Check In'}
                                 </Text>
                             )}
                         </Pressable>
                     </View>
                     <Text style={styles.checkInNote}>
-                        Your current GPS location and check-in time are saved.
+                        Check in and out within {employeeAttendance?.allowed_radius_meters ?? CHECK_IN_RADIUS_METERS} meters of the school.
                     </Text>
                     {checkInError ? <Text style={styles.checkInError}>{checkInError}</Text> : null}
                     {checkInMessage ? <Text style={styles.checkInSuccess}>{checkInMessage}</Text> : null}

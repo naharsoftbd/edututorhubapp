@@ -17,6 +17,7 @@ import StudentApp from './src/students/StudentApp';
 import ExploreScreen from './src/screens/DrawerScreens/ExploreScreen';
 import ApiTestScreen from './src/screens/ApiTestScreen';
 import TeacherApp from './src/teachers/TeacherApp';
+import CommonDashboardScreen from './src/screens/CommonDashboardScreen';
 
 
 const Stack = createStackNavigator();
@@ -85,6 +86,11 @@ const App = () => {
           <Stack.Screen
             name="StudentHome"
             component={StudentApp}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="CommonApp"
+            component={CommonDashboardScreen}
             options={{ headerShown: false }}
           />
           <Stack.Screen

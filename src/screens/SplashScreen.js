@@ -31,7 +31,11 @@ const SplashScreen = ({ navigation }) => {
           setAnimating(false);
           let destination = 'Auth';
           if (userId) {
-            destination = role === 'teacher' ? 'TeacherApp' : 'StudentHome';
+            destination = role === 'teacher'
+              ? 'TeacherApp'
+              : role === 'student'
+                ? 'StudentHome'
+                : 'CommonApp';
           }
           navigation.replace(destination);
         }, 5000);

@@ -246,3 +246,15 @@ export async function getStudentFees(): Promise<StudentFees> {
 export async function revokeStudentAccessToken(): Promise<void> {
     await api.post('/logout');
 }
+
+export async function changeStudentPassword(
+    currentPassword: string,
+    password: string,
+    passwordConfirmation: string,
+): Promise<void> {
+    await api.post('/change-password', {
+        current_password: currentPassword,
+        password,
+        password_confirmation: passwordConfirmation,
+    });
+}

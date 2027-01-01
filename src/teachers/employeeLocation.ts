@@ -7,6 +7,47 @@ export interface EmployeeCheckInLocation {
     capturedAt: string;
 }
 
+export const SCHOOL_LOCATION = {
+    latitude: 23.8103,
+    longitude: 90.4125,
+};
+
+export const CHECK_IN_RADIUS_METERS = 100;
+
+export function getDistanceInMeters(
+    latitudeA: number,
+    longitudeA: number,
+    latitudeB: number,
+    longitudeB: number,
+): number {
+    const earthRadiusMeters = 6371000;
+    const latitudeDelta = (latitudeB - latitudeA) * Math.PI / 180;
+    const longitudeDelta = (longitudeB - longitudeA) * Math.PI / 180;
+    const latitudeARadians = latitudeA * Math.PI / 180;
+    const latitudeBRadians = latitudeB * Math.PI / 180;
+    const a = Math.sin(latitudeDelta / 2) ** 2
+        + Math.cos(latitudeARadians)
+        * Math.cos(latitudeBRadians)
+        * Math.sin(longitudeDelta / 2) ** 2;
+
+    return earthRadiusMeters * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function isWithinCheckInRadius(
+    latitude: number,
+    longitude: number,
+    schoolLatitude = SCHOOL_LOCATION.latitude,
+    schoolLongitude = SCHOOL_LOCATION.longitude,
+    radiusMeters = CHECK_IN_RADIUS_METERS,
+): boolean {
+    return getDistanceInMeters(
+        latitude,
+        longitude,
+        schoolLatitude,
+        schoolLongitude,
+    ) <= radiusMeters;
+}
+
 export async function getEmployeeCheckInLocation(): Promise<EmployeeCheckInLocation> {
     if (Platform.OS === 'android') {
         const permissions = await PermissionsAndroid.requestMultiple([

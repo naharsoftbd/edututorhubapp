@@ -7,6 +7,7 @@ import {
     StudentHomeworkScreen,
     StudentProfileScreen,
     StudentRecordsScreen,
+    StudentSettingsScreen,
     StudentTimetableScreen,
 } from './screens/StudentScreens';
 
@@ -17,6 +18,7 @@ const TAB_ICONS: Record<string, string> = {
     Homework: 'book-outline',
     Records: 'document-text-outline',
     Profile: 'person-outline',
+    Settings: 'settings-outline',
 };
 
 function StudentTabIcon({
@@ -44,6 +46,7 @@ const TAB_BAR_ICONS: Record<string, (props: TabIconProps) => React.ReactNode> = 
     Homework: ({ color, size }) => <StudentTabIcon routeName="Homework" color={color} size={size} />,
     Records: ({ color, size }) => <StudentTabIcon routeName="Records" color={color} size={size} />,
     Profile: ({ color, size }) => <StudentTabIcon routeName="Profile" color={color} size={size} />,
+    Settings: ({ color, size }) => <StudentTabIcon routeName="Settings" color={color} size={size} />,
 };
 
 export default function StudentApp() {
@@ -75,6 +78,7 @@ export default function StudentApp() {
             <Tab.Screen name="Homework" component={StudentHomeworkScreen} />
             <Tab.Screen name="Records" component={StudentRecordsScreen} />
             <Tab.Screen name="Profile" component={StudentProfileScreen} />
+            <Tab.Screen name="Settings" component={StudentSettingsScreen} />
         </Tab.Navigator>
     );
 }

@@ -1,6 +1,10 @@
 import Geolocation from '@react-native-community/geolocation';
 
-import { getEmployeeCheckInLocation } from '../src/teachers/employeeLocation';
+import {
+    getEmployeeCheckInLocation,
+    getDistanceInMeters,
+    isWithinCheckInRadius,
+} from '../src/teachers/employeeLocation';
 
 jest.mock('@react-native-community/geolocation', () => ({
     __esModule: true,
@@ -41,4 +45,27 @@ test('returns GPS coordinates with the timestamp of the location fix', async () 
             timeout: 20_000,
         },
     );
+});
+
+test('allows an employee at 45 meters from the school', () => {
+    const latitude = 23.8107045;
+    const distance = getDistanceInMeters(
+        latitude,
+        90.4125,
+        23.8103,
+        90.4125,
+    );
+
+    expect(distance).toBeGreaterThanOrEqual(44);
+    expect(distance).toBeLessThanOrEqual(46);
+    expect(isWithinCheckInRadius(latitude, 90.4125)).toBe(true);
+});
+
+test('rejects an employee outside the 100 meter radius', () => {
+    expect(isWithinCheckInRadius(23.8113, 90.4125)).toBe(false);
+});
+
+test('uses the institute coordinates and radius returned by the API', () => {
+    expect(isWithinCheckInRadius(23.8107045, 90.4125, 23.8103, 90.4125, 100)).toBe(true);
+    expect(isWithinCheckInRadius(23.8107045, 90.4125, 23.8103, 90.4125, 40)).toBe(false);
 });

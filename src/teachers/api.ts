@@ -112,9 +112,17 @@ export interface TeacherMarksInput {
 
 export interface TeacherEmployeeAttendance {
     checked_in: boolean;
+    checked_out: boolean;
     checked_in_at: string | null;
+    checked_out_at: string | null;
+    working_hour: string | null;
     latitude: number | null;
     longitude: number | null;
+    school_location: {
+        latitude: number;
+        longitude: number;
+    };
+    allowed_radius_meters: number;
 }
 
 export interface AttendanceRoster {
@@ -243,6 +251,18 @@ export async function checkInEmployee(input: {
 }): Promise<TeacherEmployeeAttendance> {
     const response = await api.post<{ data: TeacherEmployeeAttendance }>(
         '/teacher/employee-attendance/check-in',
+        input,
+    );
+    return response.data.data;
+}
+
+export async function checkOutEmployee(input: {
+    latitude: number;
+    longitude: number;
+    captured_at: string;
+}): Promise<TeacherEmployeeAttendance> {
+    const response = await api.post<{ data: TeacherEmployeeAttendance }>(
+        '/teacher/employee-attendance/check-out',
         input,
     );
     return response.data.data;

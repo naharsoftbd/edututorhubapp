@@ -76,10 +76,12 @@ const LoginScreen = ({ navigation }: any) => {
       await AsyncStorage.setItem('user_id', String(user.id));
 
       await AsyncStorage.setItem('user', JSON.stringify(user));
-      const role = String(user.role).toLowerCase() === 'teacher'
-        ? 'teacher'
-        : 'student';
-      const destination = role === 'teacher' ? 'TeacherApp' : 'StudentHome';
+      const role = String(user.role).toLowerCase();
+      const destination = role === 'teacher'
+        ? 'TeacherApp'
+        : role === 'student'
+          ? 'StudentHome'
+          : 'CommonApp';
       await AsyncStorage.setItem('user_role', role);
 
       const rootNavigation = navigation.getParent();
